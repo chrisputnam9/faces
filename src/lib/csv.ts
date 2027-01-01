@@ -4,6 +4,7 @@
 
 import Papa from 'papaparse';
 import { dataInterface } from '$lib/data';
+import { calculateImportTotals } from '$lib/people_helpers';
 import { PeopleStore } from '$lib/stores';
 
 export const csvInterface = {
@@ -158,7 +159,12 @@ export const csvInterface = {
 				console.log({data_merged, stats});
 				console.groupEnd();
 
-				const total_change_count = stats.create.count + stats.update.count + stats.delete.count;
+				const {
+					totalChanges: total_change_count,
+					totalOldPlusNew: total_old_plus_new,
+					totalAfterImport: total_after_import,
+					changePercentage: total_change_percentage
+				} = calculateImportTotals(stats);
 
 				if (total_change_count < 1) {
 					alert('No changes found in CSV compared to existing data.');
@@ -176,13 +182,12 @@ export const csvInterface = {
 					console.groupEnd();
 				}
 
-				const total_old_plus_new = total_change_count + stats.same.count;
-				const total_change_percentage = total_old_plus_new > 0 ? Math.round((total_change_count / total_old_plus_new) * 10000, 2)/100 : 0;
 				message_confirm += '\n';
 				if (total_change_percentage > 50) {
 					message_confirm += `\nWARNING - REVIEW CLOSELY. This is a large change. `;
 				}
 				message_confirm += `\nTotal changes: ${total_change_count} of ${total_old_plus_new} (${total_change_percentage}%)`;
+				message_confirm += `\nTotal people after import: ${total_after_import}`;
 				message_confirm += `\n\nCompare with export or view details in console if needed.`;
 
 				const continue_import = confirm(

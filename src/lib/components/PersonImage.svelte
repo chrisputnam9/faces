@@ -22,13 +22,12 @@
 
 	export function addImage() {
 		const new_image = prompt('Enter URL of new image:');
-		if (!new_image) return;
+		const trimmed = new_image?.trim();
+		if (!trimmed) return;
 
-		person.images.unshift(new_image);
+		// Prepend and deduplicate before persisting
+		person.images = [...new Set([trimmed, ...person.images])];
 		dataInterface.savePerson(person);
-
-		// Uniqify images
-		person.images = [...new Set(person.images)];
 
 		updatePerson(person);
 	}

@@ -401,7 +401,7 @@ export const google_drive = {
 			return local_data;
 		}
 
-		dataSyncSaveState.set(DATA_SYNC_SAVE_STATE.SAVING);
+		dataSyncSaveState.set(DATA_SYNC_SAVE_STATE.IN_PROGRESS);
 		dataSyncAlert('Syncing data to Google Drive...');
 
 		let successful = false;
