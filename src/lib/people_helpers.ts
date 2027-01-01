@@ -41,7 +41,10 @@ export function filterPeopleByKeywords<T extends FilterablePerson>(
 		const [, pattern, flags] = explicitRegexMatch;
 		try {
 			const regex = new RegExp(pattern, flags);
-			return people.filter((person) => regex.test(person.__json));
+			return people.filter((person) => {
+				regex.lastIndex = 0;
+				return regex.test(person.__json);
+			});
 		} catch {
 			// Invalid explicit regex: fall back to exact substring match
 			return people.filter((person) => person.__json.includes(keywords));

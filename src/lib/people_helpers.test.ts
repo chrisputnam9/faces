@@ -47,6 +47,11 @@ describe('filterPeopleByKeywords (#120)', () => {
 		expect(res.map((p) => p.id)).toEqual(['1-alice-smith', '3-alice-cooper']);
 	});
 
+	it('handles stateful g flag without skipping consecutive matches', () => {
+		const res = filterPeopleByKeywords(people, '/alice/gi');
+		expect(res.map((p) => p.id)).toEqual(['1-alice-smith', '3-alice-cooper']);
+	});
+
 	it('keeps Missing Images quick filter working', () => {
 		const res = filterPeopleByKeywords(people, '"images":\\[\\]');
 		expect(res.map((p) => p.id)).toEqual(['2-bob-jones']);
