@@ -2,8 +2,7 @@
  * Data Interface
  */
 
-import { createIndexedDBStore, PeopleStore } from '$lib/stores';
-import { createLocalStore } from '$lib/stores';
+import { createIndexedDBStore, createLocalStore } from '$lib/stores';
 import { demo_people } from '$lib/demo_data';
 import { get } from 'svelte/store';
 import { google_drive } from '$lib/google_drive';
@@ -375,6 +374,11 @@ export const dataInterface = {
 	importMergePerson: function (person_old, person_new) {
 		const person_merged = structuredClone(person_old);
 		for (const key in person_new) {
+			// Keep existing ID stable so the merged object matches its storage key
+			if (key === 'id') {
+				continue;
+			}
+
 			// Some fields are special and need to be merged
 			if (['images'].includes(key)) {
 				// Merge and make unique

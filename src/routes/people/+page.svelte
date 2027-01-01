@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { dataInterface } from '$lib/data';
 	import { csvInterface } from '$lib/csv';
+	import { reconcileTrackingImport } from '$lib/people_helpers';
 	import { utilsFrontend } from '$lib/utilsFrontend';
 	import { PersonDetails, PersonImage } from '$lib/components';
 	import { PeopleStore } from '$lib/stores';
@@ -65,7 +66,7 @@
 		const file = event.target.files[0];
 
 		var reader = new FileReader();
-		reader.onload = function (evt) {
+		reader.onload = async function (evt) {
 			let tracking;
 			try {
 				tracking = JSON.parse(evt.target.result);
@@ -75,8 +76,41 @@
 				console.error(message, e);
 				return;
 			}
-			dataInterface.saveTracking(tracking);
-			alert('Tracking imported successfully - now saving');
+
+			const rawPeople = await dataInterface.loadRawPeople();
+			const reconciled = reconcileTrackingImport(tracking, rawPeople.people);
+			if (reconciled.error) {
+				alert(`Error 106 - ${reconciled.error}`);
+				console.error(reconciled.error, tracking);
+				return;
+			}
+
+			const importableCount = reconciled.matchedCount + reconciled.remappedCount;
+			if (importableCount === 0) {
+				alert(
+					`No tracking entries matched current people (${reconciled.unmatchedIds.length} unmatched). Nothing was imported.`
+				);
+				return;
+			}
+
+			if (reconciled.unmatchedIds.length > 0 || reconciled.remappedCount > 0) {
+				const parts = [`${reconciled.matchedCount} matched exactly`];
+				if (reconciled.remappedCount > 0) {
+					parts.push(`${reconciled.remappedCount} matched by name/slug`);
+				}
+				if (reconciled.unmatchedIds.length > 0) {
+					parts.push(`${reconciled.unmatchedIds.length} unmatched (will be skipped)`);
+				}
+				const proceed = confirm(
+					`Tracking file does not perfectly match current people:\n - ${parts.join('\n - ')}\n\nImport the ${importableCount} matching entries anyway?`
+				);
+				if (!proceed) {
+					return;
+				}
+			}
+
+			await dataInterface.saveTracking({ tracking: reconciled.tracking });
+			alert(`Tracking imported successfully (${importableCount} entries saved).`);
 		};
 		reader.onerror = function (evt) {
 			const message = 'Error 104 - unable to read file';
@@ -187,7 +221,7 @@
 				Sync
 			{:else if $dataSyncSaveState == DATA_SYNC_SAVE_STATE.PENDING_LOGIN}
 				Pending Login - This shouldn't show...
-			{:else if $dataSyncSaveState == DATA_SYNC_SAVE_STATE.SAVING}
+			{:else if $dataSyncSaveState == DATA_SYNC_SAVE_STATE.IN_PROGRESS}
 				Syncing...
 			{:else if $dataSyncSaveState == DATA_SYNC_SAVE_STATE.SUCCESS}
 				Sync Complete
@@ -225,11 +259,11 @@
 			<div class="section-inner">
 				{#each $PeopleStore.filtered as person (person.id)}
 					<div class="person">
-						<button class="a11y" on:click={select(person)}>
+						<button class="a11y" on:click={() => select(person)}>
 							<PersonImage {person} show_buttons={false} bind:state_guess />
 						</button>
 						<div class="btn-container">
-							<button class="name" title={person.name} on:click={select(person)}>
+							<button class="name" title={person.name} on:click={() => select(person)}>
 								<span>✏️ {person.name}</span>
 							</button>
 						</div>

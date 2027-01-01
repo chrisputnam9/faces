@@ -5,7 +5,7 @@
 
 	onMount(async () => {
 		PeopleStore.alphabetical = false;
-		PeopleStore.remove_imageless = true;
+		PeopleStore.remove_imageless = false;
 		await PeopleStore.load();
 		dataSyncLoading.set(false);
 	});

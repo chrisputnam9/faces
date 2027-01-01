@@ -4,6 +4,7 @@
 
 import { writable } from 'svelte/store';
 import { dataInterface } from '$lib/data';
+import { filterPeopleByKeywords } from '$lib/people_helpers';
 import { page } from '$app/stores';
 import { goto } from '$app/navigation';
 
@@ -26,7 +27,8 @@ export const PeopleStore = {
 	load: async function () {
 		let all = await dataInterface.loadPeopleOrdered();
 
-		// Count and maybe remove imageless
+		// Reset and count (and maybe remove) imageless
+		PeopleStore.count_imageless = 0;
 		all = all.filter((person) => {
 			if (person.images.length < 1) {
 				PeopleStore.count_imageless++;
@@ -72,29 +74,7 @@ export const PeopleStore = {
 			}
 
 			people_update((data) => {
-				data.filtered = data.all;
-				if (keywords !== '') {
-					let filtered = [];
-					try {
-						// Remove start/end "/" if both present
-						const adjusted_keywords = keywords.replace(/^\/(.*)\/$/, '$1');
-						const regex = new RegExp(adjusted_keywords, 'i');
-						filtered = data.all.filter((person) => {
-							return person.__json.match(regex);
-						});
-					} catch (e) {
-						// Error is probably bad regex - will use exact match instead
-					}
-
-					// If no results, try exact match
-					if (filtered.length < 1) {
-						filtered = data.all.filter((person) => {
-							return person.__json.includes(keywords);
-						});
-					}
-					
-					data.filtered = filtered;
-				}
+				data.filtered = filterPeopleByKeywords(data.all, keywords);
 				data.filtered_metrics = dataInterface.calculateMetrics(data.filtered);
 
 				return data;
