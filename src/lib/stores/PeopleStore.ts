@@ -4,7 +4,7 @@
 
 import { writable } from 'svelte/store';
 import { dataInterface } from '$lib/data';
-import { filterPeopleByKeywords } from '$lib/people_helpers';
+import { filterPeopleByKeywords, MAX_QUERY_LENGTH } from '$lib/people_helpers';
 import { page } from '$app/stores';
 import { goto } from '$app/navigation';
 
@@ -57,6 +57,8 @@ export const PeopleStore = {
 			url_keywords = url_search_params.get('pq');
 			if (url_keywords === null) {
 				url_keywords = '';
+			} else if (url_keywords.length > MAX_QUERY_LENGTH) {
+				url_keywords = url_keywords.slice(0, MAX_QUERY_LENGTH);
 			}
 
 			PeopleStore.filter_keywords.set(url_keywords);

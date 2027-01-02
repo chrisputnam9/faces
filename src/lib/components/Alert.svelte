@@ -5,15 +5,13 @@
 		dataSyncMessageType
 	} from '$lib/stores/data_stores';
 
-	let message = '&nbsp;';
+	let message = '\u00A0';
 
-	$: message = $dataSyncMessageShow ? $dataSyncMessage : '&nbsp;';
+	$: message = $dataSyncMessageShow ? $dataSyncMessage : '\u00A0';
 </script>
 
 <span class="alert {$dataSyncMessageType}" role="contentinfo">
-	<!-- Trusted messages from app -->
-	<!-- eslint-disable svelte/no-at-html-tags -->
-	{@html message}
+	{message}
 </span>
 
 <style>
