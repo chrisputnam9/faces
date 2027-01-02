@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	calculateImportTotals,
 	filterPeopleByKeywords,
-	reconcileTrackingImport
+	isSafeRegexPattern,
+	reconcileTrackingImport,
+	sanitizeExternalUrl
 } from './people_helpers';
 import { DATA_SYNC_SAVE_STATE } from './stores/data_stores';
 
@@ -177,5 +179,37 @@ describe('calculateMetrics Need Photo count (#139)', () => {
 describe('DATA_SYNC_SAVE_STATE (#140)', () => {
 	it('defines IN_PROGRESS as a valid numeric state', () => {
 		expect(DATA_SYNC_SAVE_STATE.IN_PROGRESS).toBe(2);
+	});
+});
+
+describe('Security hardening (URL validation & ReDoS guards)', () => {
+	it('allows only http and https external URLs', () => {
+		expect(sanitizeExternalUrl('https://example.com/profile')).toBe('https://example.com/profile');
+		expect(sanitizeExternalUrl('http://example.com')).toBe('http://example.com/');
+		expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
+		expect(sanitizeExternalUrl('JAVASCRIPT:alert(1)')).toBeNull();
+		expect(sanitizeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+		expect(sanitizeExternalUrl('vbscript:msgbox(1)')).toBeNull();
+		expect(sanitizeExternalUrl('not-a-url')).toBeNull();
+		expect(sanitizeExternalUrl('')).toBeNull();
+		expect(sanitizeExternalUrl(null)).toBeNull();
+	});
+
+	it('rejects catastrophic backtracking regex patterns', () => {
+		expect(isSafeRegexPattern('alice')).toBe(true);
+		expect(isSafeRegexPattern('"images":\\[\\]')).toBe(true);
+		expect(isSafeRegexPattern('(a+)+$')).toBe(false);
+		expect(isSafeRegexPattern('(a|aa)+$')).toBe(false);
+		expect(isSafeRegexPattern('a'.repeat(201))).toBe(false);
+		expect(isSafeRegexPattern('(a)\\1+')).toBe(false);
+	});
+
+	it('falls back to substring search for unsafe regex patterns without hanging', () => {
+		const people = [{ id: '1', __json: 'a'.repeat(40) + '!' }];
+		const start = Date.now();
+		const res = filterPeopleByKeywords(people, '/(a+)+$/');
+		const elapsed = Date.now() - start;
+		expect(res).toEqual([]);
+		expect(elapsed).toBeLessThan(100);
 	});
 });

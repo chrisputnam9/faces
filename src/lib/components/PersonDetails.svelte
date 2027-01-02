@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { sanitizeExternalUrl } from '$lib/people_helpers';
+
 	export let person = null;
 	export let state_guess = false;
 
@@ -55,30 +57,50 @@ Then, please help me memorize this person's name.
 	{/each}
 
 	{#if person.description}
-		<!-- Trusted user input only used by the user -->
-		<!-- eslint-disable svelte/no-at-html-tags -->
-		<br />{@html person.description.replace(/\n/g, '<br />')}
+		<div class="person-description">{person.description}</div>
 	{/if}
 
 	{#each person.links as link}
-		<br /><a href={link.url} target="_blank">{link.text}</a>
+		{@const safeUrl = sanitizeExternalUrl(link.url)}
+		{#if safeUrl}
+			<br /><a href={safeUrl} target="_blank" rel="noopener noreferrer">{link.text}</a>
+		{:else}
+			<br /><span>{link.text}</span>
+		{/if}
 	{/each}
-	<br /><a href="https://www.google.com/search?q=name meaning {person.first_name}" target="_blank">
+	<br /><a
+		href="https://www.google.com/search?q=name meaning {person.first_name}"
+		target="_blank"
+		rel="noopener noreferrer"
+	>
 		Meaning of name "{person.first_name}"
 	</a>
-	<br /><a href="https://www.google.com/search?q=name meaning {person.last_name}" target="_blank">
+	<br /><a
+		href="https://www.google.com/search?q=name meaning {person.last_name}"
+		target="_blank"
+		rel="noopener noreferrer"
+	>
 		Meaning of name "{person.last_name}"
 	</a>
-	<br /><a href="https://www.facebook.com/search/top/?q={person_company_search}" target="_blank">
+	<br /><a
+		href="https://www.facebook.com/search/top/?q={person_company_search}"
+		target="_blank"
+		rel="noopener noreferrer"
+	>
 		Facebook
 	</a>
 	<br /><a
 		href="https://www.linkedin.com/search/results/all/?keywords={person_company_search}"
 		target="_blank"
+		rel="noopener noreferrer"
 	>
 		LinkedIn
 	</a>
-	<br /><a href="https://contacts.google.com/search/{person_search}" target="_blank">
+	<br /><a
+		href="https://contacts.google.com/search/{person_search}"
+		target="_blank"
+		rel="noopener noreferrer"
+	>
 		Google Contact Directory
 	</a>
 
@@ -119,6 +141,10 @@ Then, please help me memorize this person's name.
 	}
 	button {
 		margin-top: 10px;
+	}
+	.person-description {
+		white-space: pre-line;
+		margin-top: 0.5em;
 	}
 	.error {
 		color: darkred;

@@ -24,9 +24,61 @@ export interface ImportStatsSummary {
 	same: { count: number };
 }
 
+export const MAX_REGEX_LENGTH = 200;
+export const MAX_QUERY_LENGTH = 500;
+
+/**
+ * Validate an external URL to allow only http: and https: protocols.
+ * Returns normalized URL string or null if invalid/disallowed.
+ */
+export function sanitizeExternalUrl(rawUrl: unknown): string | null {
+	if (typeof rawUrl !== 'string') {
+		return null;
+	}
+	const trimmed = rawUrl.trim();
+	if (!trimmed) {
+		return null;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+			return parsed.href;
+		}
+		return null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Reject regex patterns likely to cause catastrophic backtracking (ReDoS).
+ */
+export function isSafeRegexPattern(pattern: string): boolean {
+	if (pattern.length === 0 || pattern.length > MAX_REGEX_LENGTH) {
+		return false;
+	}
+	// Disallow backreferences
+	if (/\\[1-9]/.test(pattern)) {
+		return false;
+	}
+	// Disallow nested quantifiers on groups, e.g. (a+)+, (a*)*, (a+){2,}
+	if (/\([^)]*[+*{][^)]*\)[+*{]/.test(pattern)) {
+		return false;
+	}
+	// Disallow alternation inside quantified groups, e.g. (a|aa)+
+	if (/\([^)]*\|[^)]*\)[+*{]/.test(pattern)) {
+		return false;
+	}
+	// Disallow stacked quantifiers like ++, **, *+
+	if (/(?<!\\)[+*]{2,}/.test(pattern)) {
+		return false;
+	}
+	return true;
+}
+
 /**
  * Filter people using either an explicit regex literal (/pattern/flags)
- * or a plain case-insensitive regex / substring search.
+ * or a plain case-insensitive regex / substring search, with ReDoS guards.
  */
 export function filterPeopleByKeywords<T extends FilterablePerson>(
 	people: T[],
@@ -36,31 +88,39 @@ export function filterPeopleByKeywords<T extends FilterablePerson>(
 		return people;
 	}
 
-	const explicitRegexMatch = keywords.match(/^\/(.+)\/([dgimsuvy]*)$/);
+	const bounded = keywords.slice(0, MAX_QUERY_LENGTH);
+
+	const explicitRegexMatch = bounded.match(/^\/(.+)\/([dgimsuvy]*)$/);
 	if (explicitRegexMatch) {
 		const [, pattern, flags] = explicitRegexMatch;
-		try {
-			const regex = new RegExp(pattern, flags);
-			return people.filter((person) => {
-				regex.lastIndex = 0;
-				return regex.test(person.__json);
-			});
-		} catch {
-			// Invalid explicit regex: fall back to exact substring match
-			return people.filter((person) => person.__json.includes(keywords));
+		if (isSafeRegexPattern(pattern)) {
+			try {
+				const regex = new RegExp(pattern, flags);
+				return people.filter((person) => {
+					regex.lastIndex = 0;
+					return regex.test(person.__json);
+				});
+			} catch {
+				// Invalid explicit regex: fall back to substring match
+			}
 		}
+		const lower = bounded.toLowerCase();
+		return people.filter((person) => person.__json.toLowerCase().includes(lower));
 	}
 
 	let filtered: T[] = [];
-	try {
-		const regex = new RegExp(keywords, 'i');
-		filtered = people.filter((person) => regex.test(person.__json));
-	} catch {
-		// Error is probably bad regex - will use exact match instead
+	if (isSafeRegexPattern(bounded)) {
+		try {
+			const regex = new RegExp(bounded, 'i');
+			filtered = people.filter((person) => regex.test(person.__json));
+		} catch {
+			// Error is probably bad regex - will use substring match instead
+		}
 	}
 
 	if (filtered.length < 1) {
-		filtered = people.filter((person) => person.__json.includes(keywords));
+		const lower = bounded.toLowerCase();
+		filtered = people.filter((person) => person.__json.toLowerCase().includes(lower));
 	}
 
 	return filtered;
